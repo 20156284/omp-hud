@@ -4,9 +4,7 @@ import * as path from "node:path";
 import type { AssistantMessage, UsageReport } from "@oh-my-pi/pi-ai";
 import { type ContextUsage, type ExtensionAPI, type ExtensionContext, getAgentDir } from "@oh-my-pi/pi-coding-agent";
 import { getLatestTodoPhasesFromEntries } from "@oh-my-pi/pi-coding-agent/tools/todo";
-import type { TUI } from "@oh-my-pi/pi-tui";
-import { detectTerminalBackground, theme } from "@oh-my-pi/pi-tui/theme";
-import type { TodoItem as OmpTodo } from "@oh-my-pi/pi-tui/tools/todo";
+import { currentTheme } from "@oh-my-pi/pi-tui/theme/runtime";
 import { claudePaths, createProbes, logicPaths } from "../collector.mjs";
 import { terminalFilter } from "../hud.mjs";
 import type { Ask, Paths } from "../src/channel.ts";
@@ -41,13 +39,13 @@ const NO_COUNTS: ConfigCounts = { claudeMdCount: 0, rulesCount: 0, mcpCount: 0, 
 
 /** Claude Code 把 statusline 无色文字染成主题 inactive 色（深色 #999999、浅色 #666666），每次 RESET 后都回到它。 */
 function baseGray(): string {
-	const hex = detectTerminalBackground() === "light" ? "#666666" : "#999999";
-	return Bun.color(hex, theme.getColorMode() === "truecolor" ? "ansi-16m" : "ansi-256") ?? "";
+	const { dark, depth } = currentTheme();
+	return Bun.color(dark ? "#999999" : "#666666", depth === "truecolor" ? "ansi-16m" : depth === "256" ? "ansi-256" : "ansi-16") ?? "";
 }
 
 export default function ompHud(pi: ExtensionAPI) {
 	let ctx: ExtensionContext | undefined;
-	let tui: TUI | undefined;
+	let ui: { requestRender(): void } | undefined;
 	let config: HudConfig | undefined;
 	let problems: string[] = [];
 	let probes: Ask | undefined;
@@ -61,7 +59,7 @@ export default function ompHud(pi: ExtensionAPI) {
 	let sessionTotals = { input: 0, output: 0, cost: 0 };
 	let apiDurationMs = 0;
 	let transcript: Omit<TranscriptData, "agents" | "todos"> = { tools: [], skills: [], mcpServers: [], mcpErrors: [] };
-	let todos: OmpTodo[] = [];
+	let todos: Parameters<typeof todosOf>[0] = [];
 	let counts = NO_COUNTS;
 	let costs: CostTotals | null = null;
 	let costsInFlight = false;
@@ -90,7 +88,7 @@ export default function ompHud(pi: ExtensionAPI) {
 			while (stale && ctx && config && probes) {
 				stale = false;
 				output = { width, lines: await compose(ctx, config, probes, width) };
-				tui?.requestRender();
+				ui?.requestRender();
 			}
 		} catch (error) {
 			pi.logger.debug("omp-hud: render failed", { error: String(error) });
@@ -326,9 +324,9 @@ export default function ompHud(pi: ExtensionAPI) {
 		current.ui.setWidget(
 			WIDGET_KEY,
 			host => {
-				tui = host;
+				ui = host;
 				return {
-					render: terminalWidth => {
+					render: (terminalWidth: number) => {
 						if (terminalWidth !== width) {
 							width = terminalWidth;
 							refresh();
@@ -337,9 +335,8 @@ export default function ompHud(pi: ExtensionAPI) {
 						if (!output) return [];
 						return output.width === terminalWidth ? output.lines : output.lines.map(line => truncateToWidth(line, terminalWidth));
 					},
-					invalidate: () => {},
 					dispose: () => {
-						if (tui === host) tui = undefined;
+						if (ui === host) ui = undefined;
 					},
 				};
 			},
@@ -384,7 +381,7 @@ export default function ompHud(pi: ExtensionAPI) {
 	pi.on("session_shutdown", (_event, current) => {
 		current.ui.setWidget(WIDGET_KEY, undefined);
 		ctx = undefined;
-		tui = undefined;
+		ui = undefined;
 	});
 
 	pi.on("agent_start", (_event, current) => {

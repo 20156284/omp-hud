@@ -39,7 +39,7 @@
 
 ## 安裝
 
-需求：omp 18.20 以上（`ctx.ui.setWidget(..., { placement: "belowEditor" })`）。
+需求：omp 19 以上（`@oh-my-pi/pi-tui` 響應式版的 `ctx.ui.setWidget(..., { placement: "belowEditor" })`）。
 
 ```bash
 git clone https://github.com/20156284/omp-hud ~/project/omp-hud

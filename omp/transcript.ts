@@ -1,7 +1,9 @@
 import type { AsyncJobSnapshot } from "@oh-my-pi/pi-coding-agent/session/agent-session-types";
 import type { SessionEntry } from "@oh-my-pi/pi-coding-agent/session/session-entries";
-import type { TodoItem as OmpTodo } from "@oh-my-pi/pi-tui/tools/todo";
+import type { getLatestTodoPhasesFromEntries } from "@oh-my-pi/pi-coding-agent/tools/todo";
 import type { AgentEntry, TodoItem, ToolEntry, TranscriptData } from "../src/types.ts";
+
+type OmpTodo = ReturnType<typeof getLatestTodoPhasesFromEntries>[number]["tasks"][number];
 
 const TOOLS_KEPT = 20;
 const BASH_TARGET_MAX = 30;
