@@ -273,6 +273,24 @@ test('a queued_command attachment also completes its agent, keeping the earliest
   }
 });
 
+test('a task-notification user turn completes its agent when a fork dropped the enqueue (#893)', async () => {
+  const launch = [
+    toolUse('tn1', 'Agent', {}, '2026-10-01T00:00:01.000Z'),
+    toolResult('tn1', { timestamp: '2026-10-01T00:00:02.000Z', toolUseResult: { status: 'async_launched', agentId: 'a1' } }),
+  ];
+  const notice = '<task-notification>\n<task-id>a1</task-id>\n<tool-use-id>tn1</tool-use-id>\n<status>completed</status>\n</task-notification>';
+  const enqueue = { type: 'queue-operation', operation: 'enqueue', timestamp: '2026-10-01T00:01:00.000Z', content: notice };
+  const turn = (content, origin = { kind: 'task-notification' }) => ({ type: 'user', timestamp: '2026-10-01T00:01:05.000Z', origin, message: { role: 'user', content } });
+  const endOf = async (...entries) => (await parse([...launch, ...entries])).agents[0].endTime?.toISOString();
+
+  assert.equal(await endOf(turn(notice)), '2026-10-01T00:01:05.000Z');
+  assert.equal(await endOf(enqueue, turn(notice)), '2026-10-01T00:01:00.000Z');
+  // A person pasting the notice is not a completion.
+  for (const ignored of [turn(notice, null), turn(notice, { kind: 'human' }), turn([{ type: 'text', text: notice }])]) {
+    assert.equal(await endOf(ignored), undefined);
+  }
+});
+
 test('TaskCreate ids survive TodoWrite rewrites, including duplicate content', async () => {
   const r = await parse([
     toolUse('c1', 'TaskCreate', { subject: 'Ship', taskId: 'task-a' }),
@@ -486,6 +504,20 @@ test('MCP errors follow each server\'s latest result and are sanitized and bound
   const many = await parse(Array.from({ length: 70 }, (_, i) => call(String(i), `s${i}`, true)).flat());
   assert.equal(many.mcpErrors.length, 64);
   assert.equal(many.mcpErrors[0], 's6');
+});
+
+test('a rejected MCP call leaves the server\'s error state as it was (#873)', async () => {
+  const rejected = (id, server) => [
+    toolUse(id, `mcp__${server}__run`, {}),
+    toolResult(id, { isError: true, toolUseResult: 'User rejected tool use' }),
+  ];
+  const r = await parse([
+    ...rejected('1', 'example'),
+    toolUse('2', 'mcp__github__run', {}),
+    toolResult('2', { isError: true }),
+    ...rejected('3', 'github'),
+  ]);
+  assert.deepEqual(r.mcpErrors, ['github']);
 });
 
 test('tool targets summarize common tools and only the last 20 tools are kept', async () => {

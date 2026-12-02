@@ -4,6 +4,36 @@ All notable changes to Claude HUD will be documented in this file.
 
 ## [Unreleased]
 
+## [0.17.2] - 2026-12-01
+
+### Fixed
+- In a forked session, a background agent that finished before the fork no longer stays shown as running. The completion notice in a task-notification user turn now marks it done. Thanks to @xmw9160 (#893).
+
+## [0.17.1] - 2026-11-30
+
+### Fixed
+- On the tools line, a running Bash command is now cut from the start instead of shortened like a file path, so the program name stays visible: `git -C /home/me/project status` shows as `git -C /home/me/p...` instead of `.../project status`. Thanks to @konsailabs (#890).
+
+## [0.17.0] - 2026-11-29
+
+### Added
+- In the compact layout, `projectLineOrder` can move the `display.showCompactions` count. List `compactions`: for example `["model", "compactions"]` puts it right after the model and context bar. Left out, it stays where it was. Thanks to @C0DECHEF (#885).
+
+## [0.16.0] - 2026-11-29
+
+### Added
+- `compactions` can be listed in `elementOrder`, so `display.mergeGroups` can put the `display.showCompactions` count on another row, for example beside context and usage. Left out, it stays on its own last line as before. Thanks to @C0DECHEF (#885).
+
+## [0.15.5] - 2026-11-23
+
+### Fixed
+- `projectLineOrder` keeps the segments you list next to each other. Before, a part you can't order, such as `Usage` in the compact layout, could end up between them, so `cost` showed after `Usage`. Thanks to @j0hanz (#877).
+
+## [0.15.4] - 2026-11-20
+
+### Fixed
+- Declining an MCP tool call at the permission prompt no longer marks that server with `⚠`. A real error still does. Thanks to @plttn (#873).
+
 ## [0.15.3] - 2026-11-10
 
 ### Added

@@ -52,6 +52,7 @@ interface Entry {
   toolUseResult?: { resolvedModel?: unknown; isAsync?: unknown; status?: unknown };
   compactMetadata?: { postTokens?: unknown };
   attachment?: { type?: string; prompt?: unknown };
+  origin?: { kind?: unknown };
 }
 
 const emptyTranscript = (): TranscriptData => ({ tools: [], skills: [], mcpServers: [], mcpErrors: [], agents: [], todos: [] });
@@ -178,10 +179,12 @@ class Parser {
       this.data.contextTokens = typeof post === 'number' && Number.isFinite(post) && post >= 0 ? Math.trunc(post) : undefined;
     }
     // A background agent's tool_result lands at launch; its completion is this enqueue,
-    // or (forked/resumed sessions) a queued_command attachment carrying the same notice.
+    // or (forked/resumed sessions) a queued_command attachment or the task-notification
+    // user turn carrying the same notice. A fork can keep only that user turn (#893).
     const notice =
       entry.type === 'queue-operation' && entry.operation === 'enqueue' ? entry.content
       : entry.type === 'attachment' && entry.attachment?.type === 'queued_command' ? entry.attachment.prompt
+      : entry.type === 'user' && entry.origin?.kind === 'task-notification' ? entry.message?.content
       : undefined;
     if (typeof notice === 'string' && at) {
       const taskId = /<task-id>([^<]+)<\/task-id>/.exec(notice)?.[1];
@@ -312,10 +315,13 @@ class Parser {
       tool.status = block.is_error ? 'error' : 'completed';
       tool.endTime = at;
       const server = mcpServer(tool.name);
-      if (server && block.is_error) {
+      // A call the user declined at the permission prompt is an error result too, but it says
+      // nothing about the server, so it leaves the server's state as it was.
+      const rejected = (entry.toolUseResult as unknown) === 'User rejected tool use';
+      if (server && block.is_error && !rejected) {
         this.mcpErrors.add(server);
         cap(this.mcpErrors, MCP_ERRORS_MAX);
-      } else if (server) {
+      } else if (server && !block.is_error) {
         this.mcpErrors.delete(server);
       }
     }
