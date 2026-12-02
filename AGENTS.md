@@ -1,4 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
+
+This file is the AI entry for this repo, auto-loaded by omp and other coding agents.
 
 Claude HUD is a Claude Code plugin: a [status line](https://code.claude.com/docs/en/statusline) command that prints a two-line HUD (model, project, git, context, usage), plus opt-in lines for tools, agents, todos, and more.
 
